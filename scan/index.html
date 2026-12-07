@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14305e">
+<meta name="robots" content="noindex">
+<title>ACADEX OMR স্ক্যানার</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* Chrome "Desktop site" on phones lays out at ~980px: scale back to the real screen width */
+(function(){if(!('ontouchstart' in window)||!screen.width)return;var w=innerWidth,s=Math.min(screen.width,screen.height);if(w>s*1.6&&w>700){var z=s/w;document.documentElement.style.zoom=1/z>2.6?2.6:1/z;}})();
+</script>
+<style>
+:root{--navy:#14305e;--blue:#1e8fd5;--org:#ee7a22;--bg:#eef2f8;--card:#fff;--ink:#1b2433;--mut:#5d6778;--line:#dfe5ee;--inp:#f6f8fc;--zeb:#fff4ea;--red:#d92d4b;--ok:#1f9d63;--warn:#c77700;color-scheme:light}
+html.dark{--bg:#0b1630;--card:#142040;--ink:#e8edf7;--mut:#a3b0c8;--line:#2a3a64;--inp:#1b2a50;--zeb:#1a2850;--red:#ff6b86;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Hind Siliguri','Noto Sans Bengali',sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:linear-gradient(135deg,#0c2146,#14305e 60%,#1b4f94);color:#fff;padding:10px 14px calc(10px);padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
+header .plate{background:#fff;border-radius:8px;padding:4px 8px}header .plate img{display:block;height:20px}
+header h1{font-size:1rem;margin:0;flex:1}header h1 small{display:block;font-weight:400;opacity:.75;font-size:.72rem}
+.sync{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:4px 10px;font-size:.8rem;cursor:pointer}
+.sync.bad{background:#ee7a22;border-color:#ee7a22}
+main{padding:12px 12px 90px;max-width:760px;margin:auto}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;z-index:10;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:8px 2px 10px;font-size:.78rem;color:var(--mut);cursor:pointer}
+nav button b{display:block;font-size:1.3rem;line-height:1.2}nav button.on{color:var(--org);font-weight:700}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:1.05rem;color:var(--navy)}html.dark .card h2{color:#8cc4f5}
+.btn{border:1px solid var(--line);background:var(--inp);border-radius:12px;padding:9px 14px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.p{background:linear-gradient(135deg,var(--org),#f6a15a);border:0;color:#fff}.btn.n{background:var(--navy);border:0;color:#fff}
+.btn.g{background:var(--ok);border:0;color:#fff}.btn.r{background:var(--red);border:0;color:#fff}.btn.sm{min-height:34px;padding:5px 10px;font-size:.85rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.fld{margin:8px 0}.fld label{display:block;font-weight:600;font-size:.88rem;margin-bottom:3px}
+.fld input,.fld select,.fld textarea{width:100%;background:var(--inp);border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;min-height:44px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.mut{color:var(--mut);font-size:.85rem}
+.exam-chip{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--org);border-radius:14px;padding:8px 12px;margin-bottom:10px;cursor:pointer}
+.exam-chip b{display:block}.exam-chip span{flex:1}
+.cam{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:62vh;margin:auto}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .hint{position:absolute;left:0;right:0;bottom:0;padding:10px;text-align:center;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.7));font-size:.9rem}
+.cam .off{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px}
+.res{border-radius:16px;padding:12px 14px;margin:10px 0;border:2px solid var(--ok);background:var(--card)}
+.res.err{border-color:var(--red)}.res h3{margin:0;font-size:1.05rem}
+.big{font:700 1.7rem/1.2 ui-monospace,Menlo,monospace;color:var(--org)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:.9rem}.kv span{color:var(--mut)}
+.box{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:58vh}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th{position:sticky;top:0;background:var(--navy);color:#fff;padding:8px;text-align:left;white-space:nowrap;z-index:1}
+td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:nth-child(even){background:var(--zeb)}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--warn);font-weight:700}.bad{color:var(--red);font-weight:700}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px}
+.kq{display:flex;align-items:center;gap:4px;padding:2px 4px;border-radius:8px}.kq:nth-child(even){background:var(--zeb)}
+.kq b{width:26px;text-align:right;font-size:.85rem}
+.kq button{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--org);background:transparent;color:var(--org);font-weight:700;font-size:.8rem;padding:0;cursor:pointer}
+.kq button.on{background:var(--org);color:#fff}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tabs button{border:1px solid var(--line);background:var(--inp);border-radius:999px;padding:4px 14px;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.ex{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin:6px 0}.ex.on{border:2px solid var(--org);background:rgba(238,122,34,.06)}
+.ex div{flex:1}
+.ov{position:fixed;inset:0;background:rgba(8,16,36,.6);display:flex;align-items:center;justify-content:center;padding:14px;z-index:30}
+.md{background:var(--card);border-radius:18px;padding:16px;max-width:460px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 30px 70px rgba(0,0,0,.4)}
+.md h3{margin:0 0 8px;color:var(--navy)}html.dark .md h3{color:#8cc4f5}
+.md .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.md .acts button{flex:1}
+.md img{max-width:100%;border-radius:8px;border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,20px);background:#1b2433;color:#fff;padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.3s;z-index:40;max-width:92vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="plate"><img src="../logo.png" alt="ACADEX"></div>
+  <h1>OMR স্ক্যানার<small id="hsub">MCQ ও CQ খাতা</small></h1>
+  <button class="sync" id="syncBtn" title="Sheet-এ পাঠান">☁ —</button>
+</header>
+<main>
+  <!-- স্ক্যান -->
+  <section id="v-scan">
+    <div class="exam-chip" id="examChip"><span id="examLbl">কোনো পরীক্ষা বাছাই করা নেই</span>▾</div>
+    <div class="cam" id="cam">
+      <video id="video" playsinline muted></video><canvas id="ovl"></canvas>
+      <div class="off" id="camOff"><div><p>খাতার MCQ অংশ বা CQ অংশ (ছেঁড়ার পর) ক্যামেরার সামনে ধরুন।<br>চার কোণের কালো চিহ্ন যেন দেখা যায়।</p><button class="btn p" id="camStart">📷 ক্যামেরা চালু করুন</button></div></div>
+      <div class="hint" id="hint" hidden>চার কোণের কালো চিহ্ন খুঁজছি…</div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn n" id="snap" hidden>⦿ এখনই তুলুন</button>
+      <button class="btn" id="pick">🖼 ছবি থেকে</button>
+      <button class="btn" id="camStop" hidden>■ বন্ধ</button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div id="last"></div>
+  </section>
+
+  <!-- ফলাফল -->
+  <section id="v-res" hidden>
+    <div class="card"><h2 id="resTitle">ফলাফল</h2>
+      <div class="row"><input id="rq" type="search" placeholder="রোল বা নাম খুঁজুন" style="flex:2;background:var(--inp);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:42px">
+        <button class="btn sm" id="csv">⬇ CSV</button><button class="btn sm" id="resync">☁ আবার পাঠান</button></div>
+      <p class="mut" id="resStat"></p>
+      <div class="box"><table><thead><tr><th>রোল</th><th>নাম</th><th>সেট</th><th>MCQ</th><th>CQ</th><th>মোট</th><th>Sheet</th></tr></thead><tbody id="rt"></tbody></table></div>
+      <p class="mut">সারিতে চাপ দিলে বিস্তারিত দেখা ও মুছে ফেলা যাবে। উত্তরমালা বদলালে নম্বর নিজে থেকে নতুন করে হিসাব হয়, তারপর "আবার পাঠান" চাপুন।</p>
+    </div>
+  </section>
+
+  <!-- পরীক্ষা -->
+  <section id="v-exam" hidden>
+    <div class="card"><div class="row"><h2 style="margin:0">পরীক্ষাসমূহ</h2><button class="btn p sm" id="newExam" style="flex:0">＋ নতুন পরীক্ষা</button></div>
+      <div id="exList"></div></div>
+    <div class="card" id="exForm" hidden>
+      <h2 id="exFormT">নতুন পরীক্ষা</h2>
+      <div class="g2">
+        <div class="fld"><label>পরীক্ষার ধরন</label><select id="eType"></select></div>
+        <div class="fld"><label>তারিখ</label><input id="eDate" type="date"></div>
+      </div>
+      <div class="fld"><label>বিষয় (খাতার বিষয় কোড)</label><select id="eSub"></select></div>
+      <div class="g2">
+        <div class="fld"><label>সেশন</label><select id="eSes"><option value="">সব সেশন</option></select></div>
+        <div class="fld"><label>ব্যাচ</label><select id="eBat"><option value="">সব ব্যাচ</option><option>Exam Batch</option><option>Revision Batch</option></select></div>
+      </div>
+      <div class="g2">
+        <div class="fld"><label>MCQ প্রশ্ন সংখ্যা</label><input id="eNq" type="number" min="1" max="30" value="25"></div>
+        <div class="fld"><label>ভুল উত্তরে কাটা যাবে</label><select id="eNeg"><option value="0">০ (নেগেটিভ নেই)</option><option value="0.25">০.২৫</option><option value="0.5">০.৫</option></select></div>
+        <div class="fld"><label>সেট</label><select id="eSets"><option value="1">একটি সেট</option><option value="4">A, B, C, D (৪ সেট)</option></select></div>
+        <div class="fld"><label>CQ পূর্ণমান</label><input id="eCq" type="number" min="0" max="999" value="50"></div>
+      </div>
+      <div class="tabs" id="setTabs"></div>
+      <div class="fld"><label>উত্তরমালা <span class="mut">(বৃত্তে চাপুন, অথবা নিচে একসাথে লিখুন যেমন ABCDA…)</span></label>
+        <input id="keyText" placeholder="ABCDABCD…" autocomplete="off" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:1px"></div>
+      <div class="keys" id="keys"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="exCancel">বাতিল</button><button class="btn p" id="exSave">✓ সংরক্ষণ ও সক্রিয় করুন</button></div>
+    </div>
+  </section>
+
+  <!-- সেটিংস -->
+  <section id="v-set" hidden>
+    <div class="card"><h2>Google Sheet সংযোগ</h2>
+      <div class="fld"><label>অ্যাডমিন PIN</label><input id="sPin" type="password" autocomplete="current-password"></div>
+      <details><summary class="mut">সার্ভার ঠিকানা (প্রয়োজনে বদলান)</summary><div class="fld"><input id="sApi" type="url"></div></details>
+      <div class="row" style="margin-top:8px"><button class="btn n" id="sSave">সংরক্ষণ ও পরীক্ষা</button><button class="btn" id="sStu">👥 শিক্ষার্থী তালিকা আনুন</button></div>
+      <p class="mut" id="sMsg"></p>
+    </div>
+    <div class="card"><h2>অন্যান্য</h2>
+      <div class="row"><button class="btn" id="sTheme">🌓 ডার্ক/লাইট</button><button class="btn" id="sBeep">🔔 শব্দ: চালু</button></div>
+      <p class="mut">সংস্করণ <span id="ver"></span> · খাতা ACX-A4-OMR30-V4 / ACX-A4-CQ-V4<br>সব তথ্য এই ফোনের ব্রাউজারে থাকে এবং ইন্টারনেট পেলে Google Sheet-এ যায়।</p>
+      <button class="btn r sm" id="sWipe">সব স্ক্যান মুছে ফেলুন</button>
+    </div>
+  </section>
+</main>
+<nav id="nav">
+  <button data-v="scan" class="on"><b>⦿</b>স্ক্যান</button>
+  <button data-v="res"><b>☰</b>ফলাফল</button>
+  <button data-v="exam"><b>✎</b>পরীক্ষা</button>
+  <button data-v="set"><b>⚙</b>সেটিংস</button>
+</nav>
+<div class="ov" id="ov" hidden><div class="md" id="md"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<canvas id="work" hidden></canvas>
+<script src="templates.js"></script>
+<script src="omr-engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

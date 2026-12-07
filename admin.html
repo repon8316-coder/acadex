@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#14305e">
+<title>ACADEX — অ্যাডমিন প্যানেল</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#14305e;--blue:#1e8fd5;--org:#ee7a22;--bg:#eef2f8;--card:#fff;--ink:#1b2433;--mut:#5d6778;--line:#dfe5ee;--inp:#f6f8fc;--zeb:#fff4ea;--hov:#e6f1fb;--red:#d92d4b;--ok:#1f9d63;--warn:#c77700;color-scheme:light}
+html.dark{--bg:#0b1630;--card:#142040;--ink:#e8edf7;--mut:#a3b0c8;--line:#2a3a64;--inp:#1b2a50;--zeb:#1a2850;--hov:#22346a;--red:#ff6b86;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Hind Siliguri','Noto Sans Bengali',sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{background:linear-gradient(135deg,#0c2146,#14305e 60%,#1b4f94);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:5;box-shadow:0 4px 18px rgba(0,0,0,.2)}
+.top .plate{background:#fff;border-radius:10px;padding:5px 10px}.top .plate img{display:block;height:26px}
+.top h1{font-size:1.1rem;margin:0;flex:1;min-width:150px}.top small{display:block;opacity:.75;font-weight:400;font-size:.78rem}
+.tb{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;background:var(--inp);color:var(--ink);border:1px solid var(--line);min-height:40px}
+.btn.p{background:linear-gradient(135deg,var(--org),#f6a15a);color:#fff;border:0}
+.btn.n{background:var(--navy);color:#fff;border:0}.btn.g{background:var(--ok);color:#fff;border:0}.btn.r{background:var(--red);color:#fff;border:0}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.btn:disabled{opacity:.55;cursor:wait}
+.wrap{max-width:1250px;margin:auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.st{background:var(--card);border-radius:14px;padding:12px 16px;border:1px solid var(--line);border-left:5px solid var(--c,var(--blue))}
+.st b{display:block;font-size:1.6rem;line-height:1.2}.st span{color:var(--mut);font-size:.85rem}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--card);padding:10px;border-radius:14px;border:1px solid var(--line);margin-bottom:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--inp);border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600;font-size:.9rem}
+.tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tab i{font-style:normal;opacity:.75;margin-left:4px}
+.bar input,.bar select{background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px}
+.bar input{flex:1;min-width:180px}
+.box{background:var(--card);border-radius:14px;border:1px solid var(--line);overflow:auto;max-height:calc(100vh - 330px);min-height:240px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{position:sticky;top:0;background:var(--navy);color:#fff;text-align:left;padding:10px;white-space:nowrap;font-weight:600;z-index:1}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:nth-child(even){background:var(--zeb)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--hov)}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:700}
+.c-Pending{background:#fff1d6;color:#8a5600}.c-Accepted{background:#d9f5e7;color:#11673f}.c-Rejected{background:#fde2e7;color:#a3132f}.c-warn{background:#fde2e7;color:#a3132f}
+html.dark .c-Pending{background:#4a3a12;color:#ffd78a}html.dark .c-Accepted{background:#123d2a;color:#86e2b4}html.dark .c-Rejected{background:#4a1622;color:#ff9fb2}
+.roll{font:700 .95rem ui-monospace,Menlo,monospace;color:var(--org)}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+/* login */
+.login{max-width:420px;margin:8vh auto;background:var(--card);border-radius:22px;padding:26px;box-shadow:0 20px 50px rgba(0,0,0,.15);text-align:center}
+.login img{width:220px;max-width:70%}.login h2{margin:12px 0 4px;color:var(--navy)}html.dark .login h2{color:#8cc4f5}
+.fld{text-align:left;margin:12px 0}.fld label{display:block;font-weight:600;font-size:.9rem;margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;background:var(--inp);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(30,143,213,.2)}
+.fld input[readonly]{opacity:.8}
+.err{color:var(--red);font-size:.88rem;min-height:1.2em}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(8,16,36,.55);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow:auto;z-index:20}
+.md{background:var(--card);border-radius:20px;max-width:900px;width:100%;box-shadow:0 30px 70px rgba(0,0,0,.35);overflow:hidden}
+.mh{background:linear-gradient(135deg,var(--navy),#1b4f94);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px}
+.mh h3{margin:0;flex:1;font-size:1.1rem}.mh .x{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:10px;width:38px;height:38px;font-size:1.2rem;cursor:pointer}
+.mb{padding:16px 18px;display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+.det{border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:62vh}
+.det div{display:flex;gap:10px;padding:7px 12px;font-size:.9rem}.det div:nth-child(even){background:var(--zeb)}
+.det span{flex:0 0 40%;color:var(--mut)}.det b{font-weight:500;word-break:break-word}
+.ap{border:2px solid var(--org);border-radius:14px;padding:4px 14px 14px;background:linear-gradient(180deg,rgba(238,122,34,.07),transparent 40%)}
+.ap h4{margin:10px 0 2px;color:var(--org)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.rollbox{font:700 1.5rem ui-monospace,Menlo,monospace;letter-spacing:2px;color:var(--org);text-align:center;border:2px dashed var(--org);border-radius:12px;padding:6px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.note{font-size:.82rem;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);background:#1b2433;color:#fff;padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.3s;z-index:40;max-width:92vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:760px){.top{position:static}.mb{grid-template-columns:1fr}.box{max-height:65vh}.top h1 small{display:none}}
+</style>
+</head>
+<body>
+<header class="top" id="top" hidden>
+  <div class="plate"><img src="logo.png" alt="ACADEX"></div>
+  <h1>অ্যাডমিন প্যানেল<small>ভর্তি আবেদন যাচাই, পেমেন্ট ও রোল</small></h1>
+  <div class="tb">
+    <button class="btn ghost" id="refresh">⟳ রিফ্রেশ</button>
+    <button class="btn ghost" id="csv">⬇ CSV</button>
+    <button class="btn ghost" id="theme">🌓</button>
+    <button class="btn ghost" id="logout">বের হোন</button>
+  </div>
+</header>
+
+<section class="login" id="login">
+  <img src="logo.png" alt="ACADEX">
+  <h2>অ্যাডমিন লগইন</h2>
+  <p class="note">Google Sheet-এর ACADEX মেনু থেকে যে PIN সেট করেছেন সেটি দিন।</p>
+  <div class="fld"><label for="pin">অ্যাডমিন PIN</label><input id="pin" type="password" autocomplete="current-password"></div>
+  <div class="fld"><label><input type="checkbox" id="remember" style="width:auto;min-height:0"> এই ডিভাইসে মনে রাখুন</label></div>
+  <details class="fld"><summary class="note">সার্ভার ঠিকানা (প্রয়োজনে বদলান)</summary><input id="api" type="url" style="margin-top:6px"></details>
+  <p class="err" id="lerr"></p>
+  <button class="btn p" id="go" style="width:100%;min-height:48px">প্রবেশ করুন</button>
+</section>
+
+<main class="wrap" id="app" hidden>
+  <div class="stats" id="stats"></div>
+  <div class="bar">
+    <div class="tabs" id="tabs"></div>
+    <input id="q" type="search" placeholder="নাম, মোবাইল, রেজি. কোড বা রোল দিয়ে খুঁজুন">
+    <select id="fs"><option value="">সব সেশন</option></select>
+    <select id="fb"><option value="">সব ব্যাচ</option></select>
+  </div>
+  <div class="box"><table><thead><tr><th>#</th><th>জমার সময়</th><th>রেজি. কোড</th><th>নাম</th><th>সেশন</th><th>ব্যাচ</th><th>শ্রেণি</th><th>গ্রুপ</th><th>মোবাইল</th><th>অবস্থা</th><th>রোল</th><th>পেমেন্ট</th><th>বকেয়া</th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="empty" id="empty" hidden>কোনো আবেদন নেই</div></div>
+  <p class="note">সারিতে চাপ দিলে বিস্তারিত ও Approve-এর ঘর খুলবে। Approve করলেই রোল নিজে থেকে তৈরি হয়: সেশন + ব্যাচ + ক্রমিক (যেমন 261001)।</p>
+</main>
+
+<div class="ov" id="ov" hidden><div class="md">
+  <div class="mh"><h3 id="mt">আবেদন</h3><button class="x" id="mx" aria-label="বন্ধ">✕</button></div>
+  <div class="mb">
+    <div class="det" id="det"></div>
+    <div class="ap">
+      <h4 id="aph">ভর্তি নিশ্চিত করুন (Approve)</h4>
+      <div class="fld"><label>রোল নম্বর (অটো)</label><div class="rollbox" id="mroll">Approve করলে তৈরি হবে</div></div>
+      <div class="g2">
+        <div class="fld"><label for="fee">ভর্তি ফি (৳)</label><input id="fee" type="number" min="0" inputmode="numeric"></div>
+        <div class="fld"><label for="pay">পেমেন্ট অবস্থা</label><select id="pay"><option value="">— বাছাই —</option><option>পরিশোধিত</option><option>আংশিক</option><option>বাকি</option></select></div>
+        <div class="fld"><label for="due">বকেয়া (৳)</label><input id="due" type="number" min="0" inputmode="numeric"></div>
+        <div class="fld"><label for="sec">সেকশন</label><input id="sec" type="text" placeholder="যেমন: A / সকাল"></div>
+      </div>
+      <div class="fld"><label for="bat">ব্যাচ</label><select id="bat"></select><span class="note" id="batnote"></span></div>
+      <div class="fld"><label for="note">অফিস নোট</label><textarea id="note" rows="2"></textarea></div>
+      <p class="err" id="merr"></p>
+      <div class="acts" id="acts"></div>
+    </div>
+  </div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const DEFAULT_API='https://script.google.com/macros/s/AKfycby3CVh7cBAuVF8XE2oZ-3N203TVjcWGX1xq1wDBxYs8rYW_Ns3oSWc5ie_RB2_hoIFO-Q/exec';
+const $=id=>document.getElementById(id);
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+let PIN=LS.get('acx_admin_pin')||sessionStorage.getItem('acx_admin_pin')||'',API=LS.get('acx_api')||DEFAULT_API;
+let ROWS=[],TAB='Pending',CUR=null;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const bnNum=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),3500)}
+if(LS.get('acx_theme')==='dark'||(!LS.get('acx_theme')&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
+$('theme').onclick=()=>{const d=document.documentElement.classList.toggle('dark');LS.set('acx_theme',d?'dark':'light')};
+
+async function call(action,data){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,pin:PIN},data||{}))});
+  const j=await r.json();
+  if(j.auth===false){logout();throw new Error('PIN ভুল')}
+  return j;
+}
+$('api').value=API;
+$('go').onclick=async()=>{
+  PIN=$('pin').value.trim();API=$('api').value.trim()||DEFAULT_API;$('lerr').textContent='';
+  if(!PIN){$('lerr').textContent='PIN দিন';return}
+  $('go').disabled=true;$('go').textContent='যাচাই হচ্ছে…';
+  try{const j=await call('admin_list');if(!j.ok)throw new Error(j.error||'সমস্যা');
+    sessionStorage.setItem('acx_admin_pin',PIN);LS.set('acx_admin_pin',$('remember').checked?PIN:null);LS.set('acx_api',API===DEFAULT_API?null:API);
+    enter(j)}
+  catch(e){$('lerr').textContent=e.message==='PIN ভুল'?'PIN ভুল। আবার চেষ্টা করুন।':'সার্ভারে পৌঁছানো যায়নি: '+e.message}
+  finally{$('go').disabled=false;$('go').textContent='প্রবেশ করুন'}
+};
+$('pin').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+function logout(){PIN='';LS.set('acx_admin_pin',null);sessionStorage.removeItem('acx_admin_pin');$('app').hidden=$('top').hidden=true;$('login').hidden=false;$('ov').hidden=true}
+$('logout').onclick=logout;
+
+function enter(j){
+  $('login').hidden=true;$('app').hidden=$('top').hidden=false;
+  const fs=$('fs'),fb=$('fb');
+  if(fs.options.length<2){(j.sessions||[]).forEach(s=>fs.add(new Option(bnNum(s),s)));(j.batches||[]).forEach(b=>fb.add(new Option(b,b)));
+    $('bat').innerHTML=(j.batches||[]).map(b=>`<option>${esc(b)}</option>`).join('')}
+  ROWS=j.rows||[];render();
+}
+async function refresh(){const b=$('refresh');b.disabled=true;try{const j=await call('admin_list');if(j.ok){ROWS=j.rows;render();toast('হালনাগাদ হয়েছে')}else toast(j.error)}catch(e){toast('সংযোগে সমস্যা: '+e.message)}b.disabled=false}
+$('refresh').onclick=refresh;
+
+const stat=r=>/^Accepted/.test(r.Status)?'Accepted':/^Rejected/.test(r.Status)?'Rejected':'Pending';
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(),s=$('fs').value,b=$('fb').value;
+  return ROWS.filter(r=>(TAB==='all'||stat(r)===TAB)&&(!s||r.Session===s)&&(!b||r.Batch===b)&&
+    (!q||[r['Student Name'],r['Parent Phone'],r['Guardian Phone'],r['Reg Code'],r.Roll,r.Institution].join(' ').toLowerCase().includes(q)));
+}
+function render(){
+  const c={Pending:0,Accepted:0,Rejected:0};ROWS.forEach(r=>c[stat(r)]++);
+  const dueSum=ROWS.filter(r=>stat(r)==='Accepted').reduce((s,r)=>s+(+r['Due Amount']||0),0);
+  const feeSum=ROWS.filter(r=>stat(r)==='Accepted').reduce((s,r)=>s+(+r['Admission Fee']||0),0);
+  $('stats').innerHTML=[['মোট আবেদন',ROWS.length,'var(--blue)'],['অপেক্ষমাণ',c.Pending,'#e0a100'],['ভর্তি নিশ্চিত',c.Accepted,'var(--ok)'],['বাতিল',c.Rejected,'var(--red)'],['মোট ভর্তি ফি','৳ '+feeSum,'var(--navy)'],['মোট বকেয়া','৳ '+dueSum,'var(--org)']]
+    .map(([l,v,col])=>`<div class="st" style="--c:${col}"><b>${bnNum(v)}</b><span>${l}</span></div>`).join('');
+  $('tabs').innerHTML=[['Pending','অপেক্ষমাণ'],['Accepted','নিশ্চিত'],['Rejected','বাতিল'],['all','সব']].map(([k,l])=>`<button class="tab ${TAB===k?'on':''}" data-t="${k}">${l}<i>${bnNum(k==='all'?ROWS.length:c[k])}</i></button>`).join('');
+  const L=filtered().slice().reverse();
+  $('tb').innerHTML=L.map((r,i)=>`<tr data-c="${esc(r['Reg Code'])}"><td>${bnNum(i+1)}</td><td>${esc(r['Submitted At'])}</td><td>${esc(r['Reg Code'])}</td><td><b>${esc(r['Student Name'])}</b></td><td>${esc(r.Session)}</td><td>${esc(r.Batch)}</td><td>${esc(r.Class)}</td><td>${esc(r.Group)}</td><td>${esc(r['Parent Phone'])}</td>
+    <td><span class="chip ${r.Status.startsWith('⚠')?'c-warn':'c-'+stat(r)}">${esc({Pending:'অপেক্ষমাণ',Accepted:'নিশ্চিত',Rejected:'বাতিল'}[r.Status]||r.Status||'অপেক্ষমাণ')}</span></td>
+    <td class="roll">${esc(r.Roll)}</td><td>${esc(r['Payment Status'])}</td><td>${r['Due Amount']?'৳ '+esc(r['Due Amount']):''}</td></tr>`).join('');
+  $('empty').hidden=!!L.length;
+}
+$('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){TAB=b.dataset.t;render()}};
+['q','fs','fb'].forEach(id=>$(id).addEventListener('input',render));
+$('tb').onclick=e=>{const tr=e.target.closest('tr[data-c]');if(tr)openRow(tr.dataset.c)};
+
+const DET=[['Reg Code','রেজি. কোড'],['Submitted At','জমার সময়'],['Session','সেশন'],['Student Name','শিক্ষার্থীর নাম'],['Date of Birth','জন্ম তারিখ'],['Class','শ্রেণি'],['Group','বিভাগ'],['Institution','কলেজ/প্রতিষ্ঠান'],['Father Name','পিতার নাম'],['Mother Name','মাতার নাম'],['Parent Phone','পিতা-মাতার মোবাইল'],['Email','ইমেইল'],['Guardian Name','অভিভাবক'],['Relationship','সম্পর্ক'],['Guardian Phone','অভিভাবকের মোবাইল'],['Occupation','পেশা'],['Present Address','বর্তমান ঠিকানা'],['Permanent Address','স্থায়ী ঠিকানা'],['Batch','ব্যাচ'],['Target Exam','লক্ষ্য পরীক্ষা'],['Class Time','ক্লাসের সময়'],['Signature Name','স্বাক্ষর (নাম)'],['Accepted At','নিশ্চিতের সময়'],['Updated At','শেষ পরিবর্তন']];
+function openRow(code){
+  const r=ROWS.find(x=>x['Reg Code']===code);if(!r)return;CUR=r;
+  $('mt').textContent=r['Student Name']+' — '+r['Reg Code'];
+  $('det').innerHTML=DET.filter(([k])=>r[k]).map(([k,l])=>`<div><span>${l}</span><b>${esc(r[k])}</b></div>`).join('');
+  $('fee').value=r['Admission Fee']||'';$('pay').value=r['Payment Status']||'';$('due').value=r['Due Amount']||'';$('sec').value=r.Section||'';$('note').value=r['Office Note']||'';
+  $('bat').value=r.Batch||'';$('merr').textContent='';
+  const acc=stat(r)==='Accepted';
+  $('bat').disabled=acc;$('batnote').textContent=acc?'রোল তৈরি হয়ে গেছে, তাই ব্যাচ আর বদলানো যাবে না।':'প্রয়োজনে Approve-এর আগে ব্যাচ বদলাতে পারেন, রোল সেই অনুযায়ী হবে।';
+  $('mroll').textContent=r.Roll||'Approve করলে তৈরি হবে';
+  $('aph').textContent=acc?'পেমেন্ট তথ্য হালনাগাদ':'ভর্তি নিশ্চিত করুন (Approve)';
+  const ph=(r['Parent Phone']||r['Guardian Phone']||'').replace(/\D/g,'');
+  $('acts').innerHTML=acc?`<button class="btn n" id="bsave">💾 সংরক্ষণ করুন</button>${ph?`<a class="btn g" style="text-decoration:none" target="_blank" rel="noopener" href="${waLink(r,ph)}">WhatsApp-এ রোল পাঠান</a>`:''}`
+    :`<button class="btn p" id="bapp">✓ Approve ও রোল তৈরি</button>${stat(r)==='Rejected'?'<button class="btn" id="bpend">অপেক্ষমাণে ফেরত</button>':'<button class="btn r" id="brej">বাতিল করুন</button>'}`;
+  $('ov').hidden=false;
+}
+function waLink(r,ph){
+  const t=`ACADEX\n${r['Student Name']}, আপনার ভর্তি নিশ্চিত হয়েছে।\nরোল নম্বর: ${r.Roll}\nসেশন: ${r.Session}, ব্যাচ: ${r.Batch}\nপরীক্ষার খাতায় এই রোল লিখবে ও ভরাট করবে।\nযোগাযোগ: 01333994508`;
+  return 'https://wa.me/88'+ph.replace(/^88/,'')+'?text='+encodeURIComponent(t);
+}
+$('pay').onchange=()=>{if($('pay').value==='পরিশোধিত')$('due').value=0};
+function form(){return{regCode:CUR['Reg Code'],fee:$('fee').value,payStatus:$('pay').value,due:$('due').value,section:$('sec').value.trim(),note:$('note').value.trim(),batch:$('bat').disabled?undefined:$('bat').value}}
+$('acts').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const f=form();$('merr').textContent='';
+  if(b.id==='bapp'){if(!f.fee||!f.payStatus){$('merr').textContent='ভর্তি ফি ও পেমেন্ট অবস্থা দিন';return}
+    if(!confirm(`${CUR['Student Name']}-এর ভর্তি নিশ্চিত করে রোল তৈরি করবেন?`))return}
+  if(b.id==='brej'&&!confirm('এই আবেদন বাতিল করবেন?'))return;
+  const act={bapp:'admin_approve',bsave:'admin_update',brej:'admin_reject',bpend:'admin_pending'}[b.id];
+  b.disabled=true;const old=b.textContent;b.textContent='অপেক্ষা করুন…';
+  try{
+    const j=await call(act,act==='admin_reject'||act==='admin_pending'?{regCode:f.regCode,note:f.note}:f);
+    if(!j.ok)throw new Error(j.error||'সমস্যা');
+    const L=await call('admin_list');if(L.ok)ROWS=L.rows;render();
+    openRow(f.regCode);
+    toast(act==='admin_approve'?`ভর্তি নিশ্চিত ✓ রোল: ${j.roll}`:'সংরক্ষিত হয়েছে');
+  }catch(err){$('merr').textContent=err.message;b.disabled=false;b.textContent=old}
+};
+$('mx').onclick=()=>$('ov').hidden=true;$('ov').onclick=e=>{if(e.target.id==='ov')$('ov').hidden=true};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').hidden=true});
+
+$('csv').onclick=()=>{
+  const cols=['Reg Code','Submitted At','Status','Roll','Session','Batch','Section','Student Name','Class','Group','Institution','Father Name','Mother Name','Parent Phone','Guardian Name','Guardian Phone','Present Address','Admission Fee','Payment Status','Due Amount','Office Note'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const csv='﻿'+[cols.join(',')].concat(filtered().map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='ACADEX_registrations.csv';a.click();
+};
+if(PIN){call('admin_list').then(j=>{if(j.ok)enter(j)}).catch(()=>{})}
+</script>
+</body>
+</html>
