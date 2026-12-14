@@ -176,6 +176,7 @@ const tk=n=>'৳ '+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2}
 const tkPlain=n=>'৳'+bn(Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2}));
 const MONTHS=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
 const fmtD=s=>{const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?bn(m[3]+'/'+m[2]+'/'+m[1].slice(2)):bn(s)};
+const fmtStamp=s=>{s=String(s);if(!/^\d{4}-\d{2}-\d{2}/.test(s)){const t=new Date(s);if(!isNaN(t)){const z=new Date(t.getTime()+6*3600e3).toISOString();s=z.slice(0,10)+' '+z.slice(11,16)}}const m=s.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})/);if(!m)return bn(s);let hh=+m[4],ap=hh<12?'সকাল':'বিকাল';if(hh<5||hh>=20)ap='রাত';else if(hh<12)ap='সকাল';else if(hh<17)ap='দুপুর';else ap='সন্ধ্যা';const h12=hh%12||12;return bn(m[3]+'/'+m[2]+'/'+m[1]+', ')+ap+' '+bn(h12+':'+m[5])};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>{const d=new Date(Date.now()+6*3600e3);return d.toISOString().slice(0,10)};
 
@@ -205,7 +206,7 @@ function setData(d){
   ROWS.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.type===b.type?0:(a.type==='জমা'?-1:1)));
   const t=totals(ROWS);
   $('sIn').textContent=tk(t.i);$('sOut').textContent=tk(t.o);$('sBal').textContent=tk(t.b);
-  $('upd').textContent=d.updated?'সর্বশেষ আপডেট: '+bn(d.updated):'';
+  $('upd').textContent=d.updated?'সর্বশেষ আপডেট: '+fmtStamp(d.updated):'';
   const ms=[...new Set(ROWS.map(r=>r.date.slice(0,7)))].sort().reverse();
   const cur=$('month').value;
   $('month').innerHTML='<option value="">সব মাস</option>'+ms.map(m=>`<option value="${m}">${MONTHS[+m.slice(5)-1]} ${bn(m.slice(0,4))}</option>`).join('');
