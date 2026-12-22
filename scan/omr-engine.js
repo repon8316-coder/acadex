@@ -1,4 +1,4 @@
-/* ACADEX OMR engine v4 (template-driven: ACX-A4-OMR30-V4 MCQ piece, ACX-A4-CQ-V4 CQ piece). Based on the BH-OMR30-V1 engine. Pure JavaScript, no dependencies.
+/* OMR reading engine for BH-OMR30-V1 sheets. Pure JavaScript, no dependencies.
  * Works on ImageData-like objects {width, height, data: RGBA Uint8ClampedArray}.
  * Template coordinates are millimetres from the top-left of the sheet (landscape). */
 (function (root) {
@@ -135,7 +135,7 @@
 
   // ---------- marker detection (corner squares) ----------
   // returns clockwise list of 4 marker centres in img pixel coordinates, or null
-  function findMarkers(img, all) {
+  function findMarkers(img) {
     const ds = downscale(img, 1000), sm = ds.img, s = ds.s;
     const g = toGray(sm);
     const side = Math.max(sm.width, sm.height);
@@ -147,35 +147,34 @@
       const ar = c.bw / c.bh, ext = c.area / (c.bw * c.bh);
       return ar > 0.4 && ar < 2.5 && ext > 0.5 && c.bw < side * 0.2 && c.bh < side * 0.2;
     }).sort((a, b) => b.area - a.area).slice(0, 14);
-    const quads = [];
+    let best = null;
     for (let a = 0; a < cand.length; a++) for (let b = a + 1; b < cand.length; b++)
       for (let c = b + 1; c < cand.length; c++) for (let d = c + 1; d < cand.length; d++) {
         const q = [cand[a], cand[b], cand[c], cand[d]];
-        const areas = q.map(o => o.area); if (Math.max(...areas) / Math.min(...areas) > 4.5) continue;
+        const areas = q.map(o => o.area); if (Math.max(...areas) / Math.min(...areas) > 4.0) continue;
         const pts = orderClockwise(q.map(o => [o.cx, o.cy]));
         if (!isConvex(pts)) continue;
         const e = [0, 1, 2, 3].map(i => dist(pts[i], pts[(i + 1) % 4]));
-        if (Math.max(e[0], e[2]) / Math.min(e[0], e[2]) > 2.0 || Math.max(e[1], e[3]) / Math.min(e[1], e[3]) > 2.0) continue;
+        if (Math.max(e[0], e[2]) / Math.min(e[0], e[2]) > 1.8 || Math.max(e[1], e[3]) / Math.min(e[1], e[3]) > 1.8) continue;
         const asp = Math.max(e[0] + e[2], e[1] + e[3]) / Math.min(e[0] + e[2], e[1] + e[3]);
-        if (asp < 1.2 || asp > 3.8) continue;
+        if (asp < 1.5 || asp > 3.4) continue;
         // marker size must match the quad size (7 mm marker vs ~212 mm span)
         const mside = Math.sqrt(areas.reduce((x, y) => x + y, 0) / 4), span = Math.max(e[0] + e[2], e[1] + e[3]) / 2;
-        const ratio = mside / span; if (ratio < 0.03 || ratio > 0.1) continue;
+        const ratio = mside / span; if (ratio < 0.018 || ratio > 0.07) continue;
         const A = Math.abs(polyArea(pts));
-        quads.push({ A, pts });
+        if (!best || A > best.A) best = { A, pts };
       }
-    if (!quads.length) return null;
-    quads.sort((a, b) => b.A - a.A);
-    const list = quads.slice(0, 6).map(q => q.pts.map(p => [p[0] / s, p[1] / s]));
-    return all ? list : list[0];
+    if (!best) return null;
+    return best.pts.map(p => [p[0] / s, p[1] / s]);
   }
 
   // refine a marker centre at full resolution (Otsu inside a local window)
-  function refineMarker(g, p, rad) {
-    const x0 = Math.max(0, Math.round(p[0] - rad)), x1 = Math.min(g.w - 1, Math.round(p[0] + rad));
-    const y0 = Math.max(0, Math.round(p[1] - rad)), y1 = Math.min(g.h - 1, Math.round(p[1] + rad));
+  function refineMarker(img, p, rad) {
+    const x0 = Math.max(0, Math.round(p[0] - rad)), x1 = Math.min(img.width - 1, Math.round(p[0] + rad));
+    const y0 = Math.max(0, Math.round(p[1] - rad)), y1 = Math.min(img.height - 1, Math.round(p[1] + rad));
+    const win = lumaWindow(img, x0, y0, x1, y1), WW = x1 - x0 + 1, g = { w: WW, p: win };
     const hist = new Array(256).fill(0); let n = 0;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { hist[g.p[y * g.w + x]]++; n++; }
+    for (let i = 0; i < win.length; i++) { hist[win[i]]++; n++; }
     let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
     let sB = 0, wB = 0, best = 0, th = 100;
     for (let i = 0; i < 256; i++) {
@@ -184,7 +183,7 @@
       if (v > best) { best = v; th = i; }
     }
     const W = x1 - x0 + 1, H = y1 - y0 + 1, m = new Uint8Array(W * H);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m[(y - y0) * W + x - x0] = g.p[y * g.w + x] <= th ? 1 : 0;
+    for (let i = 0; i < win.length; i++) m[i] = win[i] <= th ? 1 : 0;
     const cs = components(m, W, H, 4);
     if (!cs.length) return p;
     let pick = null, bd = 1e9;
@@ -193,14 +192,20 @@
   }
 
   // ---------- sampling in sheet (mm) space ----------
-  function makeSampler(red, H) {
-    const { w, h, p } = red;
+  function makeSampler(img, H) {          // bilinear sample of the RED channel, read straight from RGBA
+    const w = img.width, h = img.height, p = img.data, w4 = w * 4;
+    const h0 = H[0], h1 = H[1], h2 = H[2], h3 = H[3], h4 = H[4], h5 = H[5], h6 = H[6], h7 = H[7], h8 = H[8];
     return function (xmm, ymm) {
-      const q = apply(H, xmm, ymm), x = q[0], y = q[1];
+      const iz = 1 / (h6 * xmm + h7 * ymm + h8), x = (h0 * xmm + h1 * ymm + h2) * iz, y = (h3 * xmm + h4 * ymm + h5) * iz;
       if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) return 255;
-      const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, i = yi * w + xi;
-      return (p[i] * (1 - fx) + p[i + 1] * fx) * (1 - fy) + (p[i + w] * (1 - fx) + p[i + w + 1] * fx) * fy;
+      const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, i = yi * w4 + xi * 4;
+      return (p[i] * (1 - fx) + p[i + 4] * fx) * (1 - fy) + (p[i + w4] * (1 - fx) + p[i + w4 + 4] * fx) * fy;
     };
+  }
+  function lumaWindow(img, x0, y0, x1, y1) {   // grey values of a small window only
+    const W = x1 - x0 + 1, out = new Uint8Array(W * (y1 - y0 + 1)), d = img.data, iw = img.width;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = (y * iw + x) * 4; out[(y - y0) * W + x - x0] = (d[k] * 77 + d[k + 1] * 150 + d[k + 2] * 29) >> 8; }
+    return out;
   }
   // raster of a mm rectangle at given resolution (px per mm)
   function raster(sample, x0, y0, wmm, hmm, k) {
@@ -208,7 +213,15 @@
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) a[j * W + i] = sample(x0 + (i + 0.5) / k, y0 + (j + 0.5) / k);
     return { W, H: Hh, a };
   }
-  function percentile(arr, q) { const s = Array.from(arr).sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; }
+  function percentile(arr, q) {
+    const n = arr.length;
+    if (n < 64) { const s = Array.from(arr).sort((a, b) => a - b); return s[Math.min(n - 1, Math.floor(q * n))]; }
+    const h = new Uint32Array(256);                       // grey levels 0..255: histogram instead of sorting
+    for (let i = 0; i < n; i++) { const v = arr[i] | 0; h[v < 0 ? 0 : v > 255 ? 255 : v]++; }
+    const k = Math.min(n - 1, Math.floor(q * n)); let c = 0;
+    for (let v = 0; v < 256; v++) { c += h[v]; if (c > k) return v; }
+    return 255;
+  }
 
   // ---------- timing bars ----------
   function findBar(sample, bar, size, pred) {
@@ -228,46 +241,25 @@
     return best ? best.off : null;
   }
 
-  // Bars are tracked one group (column/row of bars) at a time: first the whole group is shifted rigidly
-  // (grid search, so the ends of the group break the periodic ambiguity -> no off-by-one-row errors),
-  // then every bar is refined locally around that shift.
   function trackBars(sample, T, markers) {
-    const groups = Object.keys(T).filter(k => Array.isArray(T[k]) && T[k].length && typeof T[k][0] === 'object');
+    const groups = [['answers_left', T.answer_bar_size], ['answers_right', T.answer_bar_size],
+                    ['id_left', T.id_bar_size], ['id_right', T.id_right_bar_size]];
+    const items = [];
+    for (const [g, sz] of groups) T[g].forEach((b, i) => items.push({ g, i, b, sz }));
     const mk = Object.values(markers).map(m => [m.cx, m.cy]);
-    const cen = g => { const b = T[g]; return [b.reduce((s, p) => s + p.cx, 0) / b.length, b.reduce((s, p) => s + p.cy, 0) / b.length]; };
-    const dm = c => Math.min(...mk.map(m => Math.hypot(c[0] - m[0], c[1] - m[1])));
-    groups.sort((a, b) => dm(cen(a)) - dm(cen(b)));
+    items.sort((p, q) => Math.min(...mk.map(m => Math.hypot(p.b.cx - m[0], p.b.cy - m[1]))) - Math.min(...mk.map(m => Math.hypot(q.b.cx - m[0], q.b.cy - m[1]))));
     const found = mk.map(m => [m[0], m[1], 0, 0]);
-    const pts = []; let missed = 0, total = 0;
-    const idw = (x, y) => { let sw = 0, px = 0, py = 0; for (const f of found) { const d = Math.hypot(f[0] - x, f[1] - y) + 0.5, w = 1 / (d * d * d); sw += w; px += w * f[2]; py += w * f[3]; } return [px / sw, py / sw]; };
-    for (const g of groups) {
-      const bars = T[g], c = cen(g), base = idw(c[0], c[1]);
-      // probe points between bars and beyond both ends (should be light)
-      const gaps = [];
-      for (let k = 0; k + 1 < bars.length; k++) gaps.push([(bars[k].cx + bars[k + 1].cx) / 2, (bars[k].cy + bars[k + 1].cy) / 2]);
-      if (bars.length > 1) {
-        const n = bars.length, a = bars[0], b = bars[1], y = bars[n - 1], z = bars[n - 2];
-        gaps.push([2 * a.cx - b.cx, 2 * a.cy - b.cy], [2 * y.cx - z.cx, 2 * y.cy - z.cy]);
-      }
-      let best = null;
-      for (let dy = -5; dy <= 5.001; dy += 0.25) for (let dx = -4; dx <= 4.001; dx += 0.5) {
-        const X = base[0] + dx, Y = base[1] + dy;
-        let sc = 0;
-        for (const b of bars) sc -= sample(b.cx + X, b.cy + Y);
-        let gl = 0; for (const q of gaps) gl += sample(q[0] + X, q[1] + Y);
-        sc = sc / bars.length + gl / gaps.length;
-        const pen = 0.8 * Math.hypot(dx, dy);
-        if (!best || sc - pen > best.s) best = { s: sc - pen, X, Y };
-      }
-      for (const b of bars) {
-        total++;
-        const off = findBar(sample, b, [b.w || 3, b.h || 1.5], [best.X, best.Y]);
-        const o = off && Math.hypot(off[0] - best.X, off[1] - best.Y) < 1.6 ? off : null;
-        if (!o) { missed++; found.push([b.cx, b.cy, best.X, best.Y]); continue; }
-        pts.push([b.cx, b.cy, o[0], o[1]]); found.push([b.cx, b.cy, o[0], o[1]]);
-      }
+    const res = {}; let missed = 0;
+    for (const [g] of groups) res[g] = new Array(T[g].length);
+    for (const it of items) {
+      let sw = 0, px = 0, py = 0;
+      for (const f of found) { const d = Math.hypot(f[0] - it.b.cx, f[1] - it.b.cy) + 0.5, w = 1 / (d * d * d); sw += w; px += w * f[2]; py += w * f[3]; }
+      const pred = [px / sw, py / sw];
+      let off = findBar(sample, it.b, it.sz, pred);
+      if (!off) { off = pred; missed++; }
+      res[it.g][it.i] = off; found.push([it.b.cx, it.b.cy, off[0], off[1]]);
     }
-    return { pts, missed, total };
+    return { res, missed, total: items.length };
   }
 
   // ---------- handwritten digit model ----------
@@ -331,109 +323,91 @@
 
   // ---------- main read ----------
   const FILL = 0.45;
-  let TEMPLATES = [];
-  function setTemplates(list) { TEMPLATES = list; }
 
-  // which piece? MCQ piece marker quad ~188x113 mm (1.67), CQ piece ~187x73 mm (2.56)
-  function quadAspect(P) {
-    const e = [0, 1, 2, 3].map(i => dist(P[i], P[(i + 1) % 4]));
-    return Math.max(e[0] + e[2], e[1] + e[3]) / Math.min(e[0] + e[2], e[1] + e[3]);
-  }
-  function tplAspect(t) { const M = t.markers; return Math.abs(M.TR.cx - M.TL.cx) / Math.abs(M.BL.cy - M.TL.cy); }
-
-  function read(img, opts) {
+  function read(img, tpl, opts) {
     opts = opts || {};
     const t0 = Date.now();
-    const quads = opts.corners ? [opts.corners] : findMarkers(img, true);
-    if (!quads) return { ok: false, reason: 'markers' };
-    const gray = toGray(img), red = toGray(img, 0);
-    const list = opts.template ? [opts.template] : TEMPLATES;
-    let best = null; const cands = [];
-    for (let pts of quads) {
+    let pts = opts.corners || findMarkers(img);
+    if (!pts) return { ok: false, reason: 'markers' };
     const span = dist(pts[0], pts[2]);
-    pts = pts.map(p => refineMarker(gray, p, span * 0.03));
-    const asp = quadAspect(pts);
-    for (const tp of list) {
-      const M = tp.markers, dstMM = [[M.TL.cx, M.TL.cy], [M.TR.cx, M.TR.cy], [M.BR.cx, M.BR.cy], [M.BL.cx, M.BL.cy]];
-      const T = tp.timing;
-      const ob = T.answers_left ? T.answers_left.concat(T.answers_right) : T.id_left.concat(T.id_right_outer);
-      for (let r = 0; r < 4; r++) {
-        const P = [0, 1, 2, 3].map(i => pts[(i + r) % 4]);
-        if (dist(P[0], P[1]) < dist(P[1], P[2])) continue;
-        const H = homography(dstMM, P); if (!H) continue;
-        const smp = makeSampler(red, H);
-        let score = 0;
-        for (const b of ob) score += (smp(b.cx, b.cy - 2.0) + smp(b.cx, b.cy + 2.0)) / 2 - smp(b.cx, b.cy);
-        score /= ob.length;
-        score -= 30 * Math.abs(Math.log(asp / tplAspect(tp)));   // prefer the template whose shape matches
-        cands.push({ score, H, P, tp });
-      }
-    }
-    }
-    cands.sort((a, b) => b.score - a.score);
-    let tb = null, lastFail = { ok: false, reason: 'orientation' };
-    for (const c of cands.slice(0, 4)) {
-      if (c.score <= 12) break;
-      const t = trackBars(makeSampler(red, c.H), c.tp.timing, c.tp.markers);
-      if (t.missed <= t.total * 0.2) { best = c; tb = t; break; }
-      lastFail = { ok: false, reason: 'bars', missed: t.missed, total: t.total };
-    }
-    if (!tb) return lastFail;
-    const tpl = best.tp, M = tpl.markers, T = tpl.timing;
-    const H = best.H, sample = makeSampler(red, H);
-    const BP = tb.pts;
-    // displacement at (x,y): moving-least-squares affine fit of the bar offsets (weights 1/(d^2+25)^2)
-    const cache = new Map();
-    function correct(x, y) {
-      const key = (x * 100 | 0) + ',' + (y * 100 | 0); if (cache.has(key)) return cache.get(key);
-      let S = [0, 0, 0, 0, 0, 0], bx = [0, 0, 0], by = [0, 0, 0];   // normal equations (sym 3x3)
-      for (const p of BP) {
-        const u = p[0] - x, v = p[1] - y, d2 = u * u + v * v, q = 25 / (d2 + 25), w = q * q;
-        S[0] += w; S[1] += w * u; S[2] += w * v; S[3] += w * u * u; S[4] += w * u * v; S[5] += w * v * v;
-        bx[0] += w * p[2]; bx[1] += w * u * p[2]; bx[2] += w * v * p[2];
-        by[0] += w * p[3]; by[1] += w * u * p[3]; by[2] += w * v * p[3];
-      }
-      const A = [[S[0], S[1], S[2]], [S[1], S[3] + 1e-9 * S[0], S[4]], [S[2], S[4], S[5] + 1e-9 * S[0]]];
-      const sx = solve(A.map(r => r.slice()), bx.slice()), sy = solve(A.map(r => r.slice()), by.slice());
-      let r;
-      if (sx && sy && isFinite(sx[0]) && isFinite(sy[0]) && Math.abs(sx[0]) < 8 && Math.abs(sy[0]) < 8) r = [x + sx[0], y + sy[0]];
-      else r = [x + bx[0] / S[0], y + by[0] / S[0]];
-      cache.set(key, r); return r;
-    }
-    const csample = (x, y) => { const q = correct(x, y); return sample(q[0], q[1]); };
+    pts = pts.map(p => refineMarker(img, p, span * 0.03));
 
-    // dark fraction inside 0.75 r; the window may slide up to 0.8 mm to absorb small residual misalignment
-    function fill(o, r) {
-      const q = correct(o.cx, o.cy), rr = r * 0.75, st = 0.1;
+    const M = tpl.markers, dstMM = [[M.TL.cx, M.TL.cy], [M.TR.cx, M.TR.cy], [M.BR.cx, M.BR.cy], [M.BL.cx, M.BL.cy]];
+    // try the two rotations where the first edge is a long edge, pick by timing-bar darkness
+    let best = null;
+    for (let r = 0; r < 4; r++) {
+      const P = [0, 1, 2, 3].map(i => pts[(i + r) % 4]);
+      if (dist(P[0], P[1]) < dist(P[1], P[2])) continue;
+      const H = homography(dstMM, P); if (!H) continue;
+      const smp = makeSampler(img, H);
+      let dark = 0, light = 0;
+      for (const b of tpl.timing.answers_left.concat(tpl.timing.answers_right)) {
+        dark += smp(b.cx, b.cy);
+        light += smp(b.cx + 6.5, b.cy);   // paper/red area next to the bar
+      }
+      const score = light - dark;
+      if (!best || score > best.score) best = { score, H, P };
+    }
+    if (!best || best.score <= 0) return { ok: false, reason: 'orientation' };
+    const H = best.H, sample = makeSampler(img, H);
+
+    // local displacement field from timing bars
+    const tb = trackBars(sample, tpl.timing, M);
+    if (tb.missed > tb.total * 0.25) return { ok: false, reason: 'bars', missed: tb.missed };
+    const T = tpl.timing, off = tb.res;
+    const xL = T.answers_left[0].cx, xR = T.answers_right[0].cx, xIL = T.id_left[0].cx, xIR = T.id_right[0].cx;
+    const ansRowY = T.answers_left.map(b => b.cy), idRowY = T.id_left.map(b => b.cy);
+    function nearestRow(ys, y) { let k = 0; for (let i = 1; i < ys.length; i++) if (Math.abs(ys[i] - y) < Math.abs(ys[k] - y)) k = i; return k; }
+    function correct(x, y, region) {
+      if (region === 'ans') {
+        const k = nearestRow(ansRowY, y), t = (x - xL) / (xR - xL);
+        return [x + off.answers_left[k][0] * (1 - t) + off.answers_right[k][0] * t, y + off.answers_left[k][1] * (1 - t) + off.answers_right[k][1] * t];
+      }
+      // id region: interpolate between the two rows around y, then between left/right bars
+      let k = 0; while (k < idRowY.length - 2 && y > idRowY[k + 1]) k++;
+      const u = Math.max(0, Math.min(1, (y - idRowY[k]) / (idRowY[k + 1] - idRowY[k])));
+      const t = (x - xIL) / (xIR - xIL);
+      const lo = (a, i) => off[a][k][i] * (1 - u) + off[a][k + 1][i] * u;
+      return [x + lo('id_left', 0) * (1 - t) + lo('id_right', 0) * t, y + lo('id_left', 1) * (1 - t) + lo('id_right', 1) * t];
+    }
+    const correctedSampler = (region) => (x, y) => { const q = correct(x, y, region); return sample(q[0], q[1]); };
+
+    // bubble fill ratio: dark fraction inside 0.75 r, relative to the local paper level
+    let ambiguous = 0;
+    function fill(o, r, region) {
+      const q = correct(o.cx, o.cy, region), K = 10, rr = r * 0.75;
       const ring = [];
       for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8; ring.push(sample(q[0] + Math.cos(ang) * (r + 1.0), q[1] + Math.sin(ang) * (r + 1.0))); }
-      const bg = Math.max(70, percentile(ring, 0.75)), th = bg * 0.6;
-      const R = rr + 0.8, n1 = Math.round(2 * R / st) + 1, g = new Uint8Array(n1 * n1);
-      for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) g[j * n1 + i] = sample(q[0] - R + i * st, q[1] - R + j * st) < th ? 1 : 0;
-      const disk = []; const m = Math.round(rr / st);
-      for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) if (i * i + j * j <= m * m) disk.push([i, j]);
-      let best = 0; const c0 = Math.round(R / st);
-      for (let oy = -8; oy <= 8; oy += 2) for (let ox = -8; ox <= 8; ox += 2) {
-        if (ox * ox + oy * oy > 64) continue;
-        let d = 0; for (const [i, j] of disk) d += g[(c0 + oy + j) * n1 + c0 + ox + i];
-        if (d > best) best = d;
+      const bg = Math.max(70, percentile(ring, 0.75));
+      let n = 0, d = 0;
+      for (let j = -rr; j <= rr; j += 1 / K) for (let i = -rr; i <= rr; i += 1 / K) {
+        if (i * i + j * j > rr * rr) continue; n++;
+        if (sample(q[0] + i, q[1] + j) < bg * 0.6) d++;
       }
-      return best / disk.length;
+      const f = d / n; if (f > 0.25 && f < 0.6) ambiguous++;   // half-filled look (blur / faint): app double-checks
+      return f;
     }
-    function pick(opts, r) { const sc = opts.map(o => fill(o, r)); const on = []; sc.forEach((s, i) => { if (s >= FILL) on.push(i); }); return { sc, on }; }
+    function pickCol(opts, r, region) {
+      const sc = opts.map(o => fill(o, r, region));
+      const on = []; sc.forEach((s, i) => { if (s >= FILL) on.push(i); });
+      return { scores: sc, on };
+    }
 
-    const F = tpl.fields;
-    const out = { ok: true, template_id: tpl.template_id, part: F.answers ? 'MCQ' : 'CQ' };
-    if (F.answers) out.answers = F.answers.questions.map(q => {
-      const p = pick(q.options, F.answers.r); if (opts.debug && opts.debug.includes(q.q)) out['dbg' + q.q] = p.sc.map(v => v.toFixed(2)) + ' @' + correct(q.options[0].cx, q.options[0].cy).map(v=>v.toFixed(2)) + ' tpl ' + q.options[0].cx + ',' + q.options[0].cy;
-      return p.on.length === 0 ? '' : p.on.length > 1 ? '*' : q.options[p.on[0]].value;
+    const F = tpl.fields, out = { ok: true };
+    // answers
+    out.answers = F.answers.questions.map(q => {
+      const p = pickCol(q.options, F.answers.r, 'ans');
+      if (p.on.length === 0) return '';
+      if (p.on.length > 1) return '*';             // multiple = wrong
+      return q.options[p.on[0]].value;
     });
+    // digit fields with handwriting fallback
     function digits(field) {
       const f = F[field], res = { value: '', ok: true, fromHandwriting: [], unresolved: [] };
       f.columns.forEach((col, c) => {
-        const p = pick(col, f.r);
+        const p = pickCol(col, f.r, 'id');
         if (p.on.length === 1) { res.value += String(col[p.on[0]].value); return; }
-        const probs = f.boxes ? readBoxDigit(csample, f.boxes[c]) : null;
+        const probs = readBoxDigit(correctedSampler('id'), f.boxes[c]);
         if (p.on.length > 1 && probs) {
           const cand = p.on.map(i => col[i].value).sort((a, b) => probs[b] - probs[a]);
           const sum = p.on.reduce((s, i) => s + probs[col[i].value], 0);
@@ -447,17 +421,17 @@
       });
       return res;
     }
-    function choice(field) {
-      const f = F[field]; if (!f) return undefined;
-      const all = [].concat(...f.columns), p = pick(all, f.r);
-      return p.on.length === 1 ? String(all[p.on[0]].value) : (p.on.length ? '*' : '');
-    }
     out.roll = digits('roll');
-    if (F.subject_code) out.subject = digits('subject_code');
-    if (F.cq_total) out.cq_total = digits('cq_total');
+    out.subject = digits('subject_code');
+    function choice(field) {
+      const f = F[field], col = f.columns[0];
+      const p = pickCol(col, f.r, 'id');
+      return p.on.length === 1 ? String(col[p.on[0]].value) : (p.on.length ? '*' : '');
+    }
     out.set = choice('set_code'); out.group = choice('group'); out.cls = choice('class');
-    out.session = choice('session'); out.batch = choice('batch'); out.exam_type = choice('exam_type');
-    out.barsMissed = tb.missed; out.H = H; out.corners = best.P; out.ms = Date.now() - t0;
+    out.barsMissed = tb.missed; out.ambiguous = ambiguous;
+    out.H = H; out.corners = best.P;
+    out.ms = Date.now() - t0;
     return out;
   }
 
@@ -472,6 +446,6 @@
     return { width: W, height: Hh, data: out };
   }
 
-  const API = { findMarkers, read, crop, setDigitModel, setTemplates, apply };
+  const API = { findMarkers, read, crop, setDigitModel, apply, _normalizeDigit: normalizeDigit, _mlp: mlp };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.OMR = API;
 })(typeof self !== 'undefined' ? self : this);
