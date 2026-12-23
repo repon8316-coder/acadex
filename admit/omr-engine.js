@@ -1,4 +1,4 @@
-/* ACADEX OMR engine v4.1 (template-driven: ACX-A4-OMR30-V4 MCQ piece, ACX-A4-CQ-V4 CQ piece, ACX-A4-ADM-V1 admission form (portrait)). Based on the BH-OMR30-V1 engine. Pure JavaScript, no dependencies.
+/* ACADEX OMR engine v4.2 (template-driven: ACX-A4-OMR30-V4 MCQ piece, ACX-A4-CQ-V4 CQ piece, ACX-A4-ADM-V1 admission form (portrait)). Based on the BH-OMR30-V1 engine. Pure JavaScript, no dependencies.
  * Works on ImageData-like objects {width, height, data: RGBA Uint8ClampedArray}.
  * Template coordinates are millimetres from the top-left of the sheet (landscape). */
 (function (root) {
@@ -12,6 +12,11 @@
     return { w: img.width, h: img.height, p: g };
   }
 
+  function grayRed(img) {               // luma and red channel in one pass
+    const n = img.width * img.height, g = new Uint8Array(n), r = new Uint8Array(n), d = img.data;
+    for (let i = 0, j = 0; i < n; i++, j += 4) { r[i] = d[j]; g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; }
+    return { gray: { w: img.width, h: img.height, p: g }, red: { w: img.width, h: img.height, p: r } };
+  }
   function downscale(img, maxSide) {   // box-average downscale of RGBA image
     const s = Math.min(1, maxSide / Math.max(img.width, img.height));
     if (s === 1) return { img, s: 1 };
@@ -208,7 +213,15 @@
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) a[j * W + i] = sample(x0 + (i + 0.5) / k, y0 + (j + 0.5) / k);
     return { W, H: Hh, a };
   }
-  function percentile(arr, q) { const s = Array.from(arr).sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; }
+  function percentile(arr, q) {
+    const n = arr.length;
+    if (n < 64) { const s = Array.from(arr).sort((a, b) => a - b); return s[Math.min(n - 1, Math.floor(q * n))]; }
+    const h = new Uint32Array(256);                       // values are 0..255 grey levels: histogram is O(n)
+    for (let i = 0; i < n; i++) { let v = arr[i] | 0; h[v < 0 ? 0 : v > 255 ? 255 : v]++; }
+    const k = Math.min(n - 1, Math.floor(q * n)); let c = 0;
+    for (let v = 0; v < 256; v++) { c += h[v]; if (c > k) return v; }
+    return 255;
+  }
 
   // ---------- timing bars ----------
   function findBar(sample, bar, size, pred) {
@@ -347,7 +360,7 @@
   }
 
   // ---------- main read ----------
-  const FILL = 0.45;
+  const FILL = 0.30;
   let TEMPLATES = [];
   function setTemplates(list) { TEMPLATES = list; }
 
@@ -362,9 +375,9 @@
   function read(img, opts) {
     opts = opts || {};
     const t0 = Date.now();
-    const quads = opts.corners ? [opts.corners] : findMarkers(img, true);
+    const quads = opts.quads || (opts.corners ? [opts.corners] : findMarkers(img, true));
     if (!quads) return { ok: false, reason: 'markers' };
-    const gray = toGray(img), red = toGray(img, 0);
+    const gr = grayRed(img), gray = gr.gray, red = gr.red;
     const list = opts.template ? [opts.template] : TEMPLATES;
     let best = null; const cands = [];
     for (let pts of quads) {
@@ -399,7 +412,9 @@
     }
     if (!tb) return lastFail;
     const tpl = best.tp, M = tpl.markers, T = tpl.timing;
+    let inkRef = 40;                               // red-channel level of the printed black corner squares
     const H = best.H, sample = makeSampler(red, H);
+    { const v = []; for (const k of ['TL', 'TR', 'BL', 'BR']) { const mk = M[k], h = (mk.size || 9) * 0.25; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) v.push(sample(mk.cx + i * h / 2, mk.cy + j * h / 2)); } inkRef = percentile(v, 0.5); }
     const BP = tb.pts;
     // displacement at (x,y): moving-least-squares affine fit of the bar offsets (weights 1/(d^2+25)^2)
     const cache = new Map();
@@ -422,24 +437,64 @@
     const csample = (x, y) => { const q = correct(x, y); return sample(q[0], q[1]); };
 
     // dark fraction inside 0.75 r; the window may slide up to 0.8 mm to absorb small residual misalignment
-    function fill(o, r) {
-      const q = correct(o.cx, o.cy), rr = r * 0.75, st = 0.1;
+    const ST = 0.15, SLIDE = 5, diskCache = {};       // 0.15 mm grid, slide up to 0.75 mm
+    function diskFor(rr) {
+      const key = rr.toFixed(3); if (diskCache[key]) return diskCache[key];
+      const m = Math.round(rr / ST), out = [];
+      for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) if (i * i + j * j <= m * m) out.push(j, i);
+      return (diskCache[key] = out);
+    }
+    // Fill measure (v4.2): continuous darkness of each grid cell (0 = paper, 1 = as dark as the printed black corner
+    // squares). Score = mean darkness over the disk (blur-proof). A bubble whose 90th-percentile darkness stays low
+    // (faint grey, pencil smudge) is damped, so it is ignored steadily instead of flickering between frames.
+    function rawFill(o, r) {
+      const q = correct(o.cx, o.cy), rr = r * 0.75;
       const ring = [];
       for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8; ring.push(sample(q[0] + Math.cos(ang) * (r + 1.0), q[1] + Math.sin(ang) * (r + 1.0))); }
-      const bg = Math.max(70, percentile(ring, 0.75)), th = bg * 0.6;
-      const R = rr + 0.8, n1 = Math.round(2 * R / st) + 1, g = new Uint8Array(n1 * n1);
-      for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) g[j * n1 + i] = sample(q[0] - R + i * st, q[1] - R + j * st) < th ? 1 : 0;
-      const disk = []; const m = Math.round(rr / st);
-      for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) if (i * i + j * j <= m * m) disk.push([i, j]);
-      let best = 0; const c0 = Math.round(R / st);
-      for (let oy = -8; oy <= 8; oy += 2) for (let ox = -8; ox <= 8; ox += 2) {
-        if (ox * ox + oy * oy > 64) continue;
-        let d = 0; for (const [i, j] of disk) d += g[(c0 + oy + j) * n1 + c0 + ox + i];
-        if (d > best) best = d;
+      const bg = Math.max(70, percentile(ring, 0.75)), span = Math.max(30, bg - inkRef);
+      const m = Math.round(rr / ST), c0 = m + SLIDE, n1 = 2 * c0 + 1, g = new Float32Array(n1 * n1), R = c0 * ST;
+      for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) { let v = (bg - sample(q[0] - R + i * ST, q[1] - R + j * ST)) / span; g[j * n1 + i] = v < 0 ? 0 : v > 1 ? 1 : v; }
+      const disk = diskFor(rr), nd = disk.length / 2;
+      let best = -1, bestBase = 0;
+      for (let oy = -2; oy <= 2; oy += 2) for (let ox = -2; ox <= 2; ox += 2) {       // slide up to 0.3 mm
+        let d = 0; const base = (c0 + oy) * n1 + c0 + ox;
+        for (let k = 0; k < disk.length; k += 2) d += g[base + disk[k] * n1 + disk[k + 1]];
+        if (d > best) { best = d; bestBase = base; }
       }
-      return best / disk.length;
+      const hist = new Uint16Array(65);
+      for (let k = 0; k < disk.length; k += 2) hist[(g[bestBase + disk[k] * n1 + disk[k + 1]] * 64) | 0]++;
+      let peak = 0;
+      for (let b = 0, c = 0, kk = Math.floor(nd * 0.9); b <= 64; b++) { c += hist[b]; if (c > kk) { peak = b / 64; break; } }
+      return [best / nd, peak];
     }
-    function pick(opts, r) { const sc = opts.map(o => fill(o, r)); const on = []; sc.forEach((s, i) => { if (s >= FILL) on.push(i); }); return { sc, on }; }
+    // Normalise against this photo's own pen-ink level (median of the darkest bubble in each row), so glare,
+    // shadow or blur that weakens every mark equally does not push real marks under the threshold.
+    const RAW = new Map();
+    const raw = (o, r) => { let v = RAW.get(o); if (!v) { v = rawFill(o, r); RAW.set(o, v); } return v; };
+    let refMean = 0.75, refPeak = 0.9;
+    {
+      const rows = [];
+      const Fx = tpl.fields;
+      if (Fx.answers) Fx.answers.questions.forEach(q => rows.push([q.options, Fx.answers.r]));
+      for (const k of Object.keys(Fx)) if (Fx[k].type === 'digits') Fx[k].columns.forEach(c => rows.push([c, Fx[k].r]));
+      const ms = [], ps = [];
+      for (const [opts, r] of rows) { let bm = 0, bp = 0; for (const o of opts) { const v = raw(o, r); if (v[0] > bm) { bm = v[0]; bp = v[1]; } } if (bm > 0.15 && bp > 0.25) { ms.push(bm); ps.push(bp); } }
+      if (ms.length >= 3) { ms.sort((x, y) => x - y); ps.sort((x, y) => x - y); refMean = Math.min(1, Math.max(0.3, ms[ms.length >> 1])); refPeak = Math.min(1, Math.max(0.35, ps[ps.length >> 1])); }
+    }
+    function fill(o, r) {
+      const v = raw(o, r);
+      let f = v[0] / refMean * 0.8;
+      if (v[1] < 0.6 * refPeak) f *= 0.3;          // no real pen ink here (faint grey, pencil, smudge)
+      if (f > 0.18 && f < 0.42) ambiguous++;
+      return f;
+    }
+    let ambiguous = 0;
+    function pick(opts, r) {
+      const sc = opts.map(o => fill(o, r)); const mx = Math.max(...sc), on = [];
+      // a second mark counts (= multiple) only if it is at least half as dark as the strongest one in the row
+      sc.forEach((s, i) => { if (s >= FILL && s >= mx * 0.5) on.push(i); });
+      return { sc, on };
+    }
 
     const F = tpl.fields;
     const out = { ok: true, template_id: tpl.template_id, part: tpl.kind === 'admission' ? 'ADM' : F.answers ? 'MCQ' : 'CQ' };
@@ -485,7 +540,7 @@
         else if (f.type === 'flag') out.fields[k] = fill(f.columns[0][0], f.r) >= FILL;
       }
     }
-    out.barsMissed = tb.missed; out.H = H; out.corners = best.P; out.ms = Date.now() - t0;
+    out.barsMissed = tb.missed; out.ambiguous = ambiguous; out.H = H; out.corners = best.P; out.ms = Date.now() - t0;
     return out;
   }
 

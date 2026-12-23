@@ -1,6 +1,6 @@
 /* ACADEX OMR scanner PWA — app logic */
 'use strict';
-const VERSION = '4.0.0';
+const VERSION = '4.2.1';
 const DEFAULT_API = 'https://script.google.com/macros/s/AKfycby3CVh7cBAuVF8XE2oZ-3N203TVjcWGX1xq1wDBxYs8rYW_Ns3oSWc5ie_RB2_hoIFO-Q/exec';
 const SUBJECTS = [['101', 'বাংলা ১ম পত্র'], ['102', 'বাংলা ২য় পত্র'], ['107', 'ইংরেজি ১ম পত্র'], ['108', 'ইংরেজি ২য় পত্র'], ['275', 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)'],
   ['174', 'পদার্থবিজ্ঞান ১ম পত্র'], ['175', 'পদার্থবিজ্ঞান ২য় পত্র'], ['176', 'রসায়ন ১ম পত্র'], ['177', 'রসায়ন ২য় পত্র'],
@@ -157,7 +157,26 @@ function mcqScore(rec, ex) {
 }
 
 /* ---------- camera ---------- */
-let stream = null, loopT = null, busy = false, stable = 0, lastQ = null, cool = 0, lastSig = '', sameSheet = false;
+let stream = null, loopT = null, busy = false, stable = 0, lastQ = null, cool = 0, lastSig = '', sameSheet = false, lostAt = 0, acceptedQ = null;
+// ---- steady results: a sheet is accepted only when two reads in a row agree exactly;
+//      if reads keep disagreeing, the majority of the last 5 reads decides ----
+let reads = [];
+const fieldsOf = r => ({ part: r.part, roll: r.roll.value, subject: r.subject ? r.subject.value : '', set: r.set || '', group: r.group, cls: r.cls,
+  session: r.session, batch: r.batch, exam_type: r.exam_type || '', answers: (r.answers || []).join(','), cq: r.cq_total ? r.cq_total.value : '' });
+const sigF = f => JSON.stringify(f);
+function voteF(list) {
+  const out = {};
+  for (const k of Object.keys(list[0])) {
+    if (k === 'roll' || k === 'subject' || k === 'cq') {          // digit by digit
+      const L = Math.max(...list.map(f => f[k].length)); let v = '';
+      for (let i = 0; i < L; i++) { const c = {}; list.forEach(f => { const ch = f[k][i] || '?'; c[ch] = (c[ch] || 0) + 1; }); v += Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
+      out[k] = v;
+    } else if (k === 'answers') {
+      const arr = list.map(f => f.answers.split(',')); out[k] = arr[0].map((_, i) => { const c = {}; arr.forEach(a => c[a[i]] = (c[a[i]] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }).join(',');
+    } else { const c = {}; list.forEach(f => c[f[k]] = (c[f[k]] || 0) + 1); out[k] = Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
+  }
+  return out;
+}
 const video = $('video'), ovl = $('ovl'), work = $('work');
 async function startCam() {
   if (!exam()) { toast('আগে একটি পরীক্ষা তৈরি/সক্রিয় করুন'); show('exam'); return; }
@@ -190,27 +209,46 @@ function drawQuad(q, s, color) {
   cx.strokeStyle = color; cx.lineWidth = 4; cx.beginPath();
   q.forEach((p, i) => { const x = ox + p[0] / s * k, y = oy + p[1] / s * k; i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.closePath(); cx.stroke();
 }
+// Fast live loop: look for the 4 corner squares on a small frame every ~40 ms; as soon as they are found
+// read the sheet right away — no waiting for steady frames. A blurred or uncertain read is simply retried on the
+// next frame, and a read with half-filled-looking bubbles is accepted only when the next frame agrees.
 function loop() {
   if (!stream) return;
-  loopT = setTimeout(loop, 180);
-  if (busy || document.hidden || Date.now() < cool) return;
-  const f = frame(900); if (!f) return;
-  const q = OMR.findMarkers(f.img);
-  if (!q) { stable = 0; lastQ = null; sameSheet = false; drawQuad(null); $('hint').textContent = 'চার কোণের কালো চিহ্ন খুঁজছি…'; return; }
-  const diag = Math.hypot(f.img.width, f.img.height);
+  if (busy || document.hidden || Date.now() < cool) { loopT = setTimeout(loop, 60); return; }
+  const f = frame(800); if (!f) { loopT = setTimeout(loop, 60); return; }
+  const qs = OMR.findMarkers(f.img, true);
+  if (!qs) {
+    stable = 0; lastQ = null; drawQuad(null);
+    if (!lostAt) lostAt = Date.now();
+    if (Date.now() - lostAt > 300) { sameSheet = false; reads = []; }          // sheet taken away: ready for the next one
+    $('hint').textContent = 'খাতাটি ক্যামেরার সামনে ধরুন'; loopT = setTimeout(loop, 40); return;
+  }
+  lostAt = 0;
+  const q = qs[0], diag = Math.hypot(f.img.width, f.img.height);
+  // a different sheet slid into view without leaving the frame
+  if (sameSheet && acceptedQ && q.reduce((m, p, i) => m + Math.hypot(p[0] - acceptedQ[i][0], p[1] - acceptedQ[i][1]), 0) / 4 > diag * 0.15) { sameSheet = false; reads = []; }
   const mv = lastQ ? Math.max(...q.map((p, i) => Math.hypot(p[0] - lastQ[i][0], p[1] - lastQ[i][1]))) / diag : 1;
-  lastQ = q; stable = mv < 0.012 ? stable + 1 : 0;
-  drawQuad(q, f.s, stable >= 2 ? '#1f9d63' : '#ee7a22');
-  $('hint').textContent = sameSheet ? '✓ এই খাতা স্ক্যান হয়েছে — পরের খাতা দিন' : stable >= 2 ? 'স্থির রাখুন… তুলছি' : 'চিহ্ন পাওয়া গেছে — ফোন স্থির রাখুন';
-  if (stable >= 3) capture(true);
+  lastQ = q; stable = mv < 0.025 ? stable + 1 : 0;
+  drawQuad(q, f.s, stable ? '#1f9d63' : '#ee7a22');
+  if (sameSheet) $('hint').textContent = '✓ এই খাতা নেওয়া হয়েছে — সরিয়ে পরেরটা দিন';
+  else $('hint').textContent = reads.length ? 'মিলিয়ে দেখছি…' : 'পড়ছি…';
+  if (!sameSheet) { lastQ = q; capture(true, qs, f.s, q); return; }   // read at once; a sheet already taken is not read again until it is removed
+  loopT = setTimeout(loop, 40);
 }
 $('snap').onclick = () => capture(false);
-async function capture(auto) {
-  if (busy) return; busy = true;
+async function capture(auto, quads, sSmall, qSmall) {
+  if (busy) return; busy = true; let st = 'done';
   try {
-    const f = frame(2400); if (!f) return;
-    await handle(f.img, auto);
-  } finally { busy = false; stable = 0; cool = Date.now() + 1500; }
+    const f = frame(auto ? 1600 : 2200); if (!f) return;
+    const k = quads ? f.s / sSmall : 1;
+    st = await handle(f.img, auto, quads ? quads.map(Q => Q.map(p => [p[0] * k, p[1] * k])) : null) || 'done';
+    if (auto && st !== 'retry') acceptedQ = qSmall || null;
+  } finally {
+    busy = false; stable = 0;
+    // a failed/uncertain automatic read is retried on the very next frame; after a real result pause briefly
+    cool = st === 'retry' ? 0 : st === 'same' ? Date.now() + 700 : Date.now() + 1200;
+    if (auto && stream) { clearTimeout(loopT); loopT = setTimeout(loop, st === 'retry' ? 0 : 60); }
+  }
 }
 $('pick').onclick = () => { if (!exam()) { toast('আগে একটি পরীক্ষা তৈরি/সক্রিয় করুন'); show('exam'); return; } $('file').click(); };
 $('file').onchange = async () => {
@@ -240,20 +278,34 @@ function cropURL(img, r, x, y, w, h) {
 
 /* ---------- handle one read ---------- */
 const REASON = { markers: 'চার কোণের কালো চিহ্ন পাওয়া যায়নি', orientation: 'খাতার দিক বোঝা যায়নি', bars: 'পাশের কালো দাগগুলো পরিষ্কার নয় (ভাঁজ/ছায়া?)', shape: 'খাতার আকার মেলেনি' };
-async function handle(img, auto) {
+async function handle(img, auto, quads) {
   const ex = exam(); if (!ex) return;
-  const r = OMR.read(img);
+  const r = OMR.read(img, quads ? { quads } : {});
   if (!r.ok) {
+    if (auto) return 'retry';
     if (!auto) { beep(false); showLast(`<div class="res err"><h3>পড়া যায়নি</h3><p>${REASON[r.reason] || r.reason}। আলো ভালো রেখে, খাতা সমান করে আবার চেষ্টা করুন।</p></div>`); }
     return;
   }
+  if (auto) {
+    // ক্যামেরায় পরপর দুটি ফ্রেমে হুবহু একই ফল এলে তবেই নেওয়া হবে (না মিললে শেষ ৫টির বেশিরভাগ)
+    reads.push(fieldsOf(r)); const n = reads.length;
+    let agreed = null;
+    if (n >= 2 && sigF(reads[n - 1]) === sigF(reads[n - 2])) agreed = reads[n - 1];
+    else if (n >= 5) agreed = voteF(reads.slice(-5));
+    if (!agreed) return 'retry';
+    reads = [];
+    r.roll.value = agreed.roll; r.roll.ok = !agreed.roll.includes('?');
+    if (r.subject) { r.subject.value = agreed.subject; r.subject.ok = !agreed.subject.includes('?'); }
+    if (r.cq_total) { r.cq_total.value = agreed.cq; r.cq_total.ok = !agreed.cq.includes('?'); }
+    r.set = agreed.set; r.group = agreed.group; r.cls = agreed.cls; r.session = agreed.session; r.batch = agreed.batch; r.exam_type = agreed.exam_type;
+    if (r.answers) r.answers = agreed.answers.split(',');
+  }
   const sig = [r.part, r.roll.value, (r.answers || []).join(''), r.cq_total && r.cq_total.value].join('|');
-  if (auto && sig === lastSig) { sameSheet = true; return; }                 // একই খাতা এখনো ক্যামেরায়
+  if (auto && sig === lastSig) { sameSheet = true; return 'same'; }         // একই খাতা এখনো ক্যামেরায়
   lastSig = sig; sameSheet = true;
   const tplId = r.template_id, T = TPL.find(t => t.template_id === tplId);
   const rec = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), examId: ex.id, part: r.part, sheetId: tplId, at: new Date().toISOString(),
     session: r.session, batch: r.batch, group: r.group, cls: r.cls, notes: [] };
-  if (auto) stopLoopTemp();
   try {
     // রোল
     let roll = r.roll.value;
@@ -312,7 +364,7 @@ async function handle(img, auto) {
     RECS.push(rec); saveRecs(); beep(true);
     showLast(resultCard(rec, ex));
     updSync(); syncSoon();
-  } finally { if (auto) resumeLoop(); }
+  } finally { }
 }
 function stopLoopTemp() { clearTimeout(loopT); }
 function resumeLoop() { if (stream) { cool = Date.now() + 1500; loopT = setTimeout(loop, 400); } }
