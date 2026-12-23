@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ACADEX — অফলাইন ভর্তি ফরম স্ক্যান</title>
+<meta name="theme-color" content="#14305e">
+<link rel="icon" href="../logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#14305e;--navy2:#1b4f94;--org:#ee7a22;--bg:#eef2f8;--card:#fff;--ink:#1b2433;--mut:#5d6778;--line:#dfe5ee;--zeb:#fff4ea;--ok:#1f9d63;--okbg:#e7f6ee;--red:#d92d4b;--warn:#c77700;--warnbg:#fff3df}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Tiro Bangla','Hind Siliguri',serif;font-size:16px;line-height:1.45}
+button,input,select,textarea{font:inherit}
+header{background:#fff;border-bottom:4px solid var(--org);position:sticky;top:0;z-index:10;box-shadow:0 4px 16px rgba(20,48,94,.08)}
+.hd{max-width:760px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.hd img{height:26px}@media(max-width:480px){.hd img{height:18px}.hd .t b{font-size:15px}.hd .t span{display:none}}.hd .t{flex:1}.hd .t b{display:block;color:var(--navy);font-size:17px}.hd .t span{color:var(--mut);font-size:12.5px}
+.wrap{max-width:760px;margin:0 auto;padding:14px 12px 60px}
+.card{background:var(--card);border-radius:16px;box-shadow:0 2px 12px rgba(20,48,94,.07);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 8px;font-size:18px;color:var(--navy);font-family:'Hind Siliguri',sans-serif}
+.btn{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:12px;padding:10px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.n{background:var(--navy);color:#fff;border-color:var(--navy)}.btn.o{background:var(--org);color:#fff;border-color:var(--org)}.btn.g{background:var(--ok);color:#fff;border-color:var(--ok)}
+.btn.big{width:100%;padding:16px;font-size:18px;font-weight:700;border-radius:14px}
+.btn:disabled{opacity:.55}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.mut{color:var(--mut);font-size:14px}
+.steps{margin:6px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
+.fld{display:grid;gap:4px;margin-bottom:12px}
+.fld label{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;gap:6px}
+.fld label i{color:var(--red);font-style:normal}
+.fld input,.fld select,.fld textarea{border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;color:var(--ink);width:100%;font-size:16px}
+.fld textarea{min-height:52px;resize:vertical}
+.fld.warn input,.fld.warn select,.fld.warn textarea{border-color:var(--warn);background:var(--warnbg)}
+.fld.err input,.fld.err select,.fld.err textarea{border-color:var(--red)}
+.tag{font-size:12px;border-radius:20px;padding:1px 8px;white-space:nowrap}
+.tag.ai{background:#eef4ff;color:#2b5bb5}.tag.omr{background:var(--okbg);color:var(--ok)}.tag.chk{background:var(--warnbg);color:var(--warn)}
+.crop{display:block;width:100%;cursor:zoom-in;border:1px solid var(--line);border-radius:8px;background:#fff;image-rendering:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.sec{background:var(--navy);color:#fff;border-radius:10px;padding:6px 12px;margin:6px 0 12px;font-family:'Hind Siliguri',sans-serif;font-weight:600}
+.status{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#f3f6fb;margin-bottom:10px}
+.status.ok{background:var(--okbg);color:var(--ok)}.status.bad{background:#fdeaee;color:var(--red)}.status.wait{background:#eef4ff;color:#2b5bb5}
+.spin{width:22px;height:22px;border:3px solid #cfd9ea;border-top-color:var(--org);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.prev{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.prev img{width:100%;display:block}
+.sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:16px 0 6px}
+.done{text-align:center}.done .code{font-family:'Hind Siliguri',sans-serif;font-size:28px;font-weight:700;color:var(--navy);letter-spacing:1px;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;text-align:center}
+.toast.on{opacity:1}
+.q{background:#fff7ef;border:1px solid #f6d3b4;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:14px;color:#8a4a10}
+.queue{font-size:14px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="hd">
+  <img src="../logo.png" alt="ACADEX">
+  <div class="t"><b>অফলাইন ভর্তি ফরম স্ক্যান</b><span>কাগজের ফরমের ছবি → সরাসরি ভর্তির তালিকায়</span></div>
+  <button class="btn" id="setBtn" title="সেটিংস">⚙</button>
+</div></header>
+
+<div class="wrap">
+  <!-- settings -->
+  <div class="card" id="vSet" hidden>
+    <h2>সেটিংস</h2>
+    <div class="fld"><label>অ্যাডমিন PIN</label><input id="sPin" type="password" autocomplete="off"></div>
+    <div class="fld"><label>Google Apps Script লিংক</label><input id="sApi"></div>
+    <div class="row"><button class="btn" id="sTest">সংযোগ পরীক্ষা</button><button class="btn n" id="sSave">সংরক্ষণ</button></div>
+    <p class="mut" id="sMsg"></p>
+  </div>
+
+  <!-- start -->
+  <div class="card" id="vStart">
+    <h2>নতুন ফরম স্ক্যান</h2>
+    <button class="btn big o" id="camBtn">📷 ফরমের ছবি তুলুন</button>
+    <div style="height:8px"></div>
+    <button class="btn" id="galBtn" style="width:100%">🖼 গ্যালারি থেকে ছবি বাছুন</button>
+    <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+    <input type="file" id="galIn" accept="image/*" hidden>
+    <ol class="steps">
+      <li>ফরমটি টেবিলে সমান করে রাখুন, আলো যেন সমান থাকে (ছায়া না পড়ে)।</li>
+      <li>ওপর থেকে ছবি তুলুন — চার কোণার চারটি কালো বর্গ যেন ছবিতে থাকে।</li>
+      <li>মেশিন বৃত্তগুলো পড়বে, AI হাতের লেখা পড়বে — আপনি শুধু মিলিয়ে নিয়ে জমা দেবেন।</li>
+    </ol>
+    <div class="queue" id="queue" hidden></div>
+  </div>
+
+  <!-- processing / review -->
+  <div id="vReview" hidden>
+    <div class="status wait" id="st"><div class="spin"></div><span id="stTxt">ছবি পড়া হচ্ছে…</span></div>
+    <div class="card">
+      <h2>ফরমের ছবি</h2>
+      <div class="prev"><img id="pagePrev" alt=""></div>
+      <p class="mut" style="margin:6px 0 0"><span class="tag omr">বৃত্ত</span> মেশিনে পড়া  <span class="tag ai">AI</span> হাতের লেখা থেকে  <span class="tag chk">মিলিয়ে নিন</span> সন্দেহজনক — ছবির সাথে মিলিয়ে ঠিক করুন</p>
+    </div>
+    <form class="card" id="form" autocomplete="off" onsubmit="return false">
+      <div class="q" id="needTxt" hidden></div>
+      <div class="sec">ক) শিক্ষার্থীর তথ্য</div>
+      <div id="secA"></div>
+      <div class="sec">খ) অভিভাবকের তথ্য</div>
+      <div id="secB"></div>
+      <div class="sec">গ) ব্যাচ ও ক্লাস</div>
+      <div id="secC"></div>
+      <div class="fld"><label>অফিস নোট (ঐচ্ছিক)</label><input id="f_note" placeholder="যেমন: ভর্তি ফি নগদ দিয়েছে"></div>
+      <div class="sticky row"><button class="btn" id="cancelBtn" type="button">বাতিল</button><button class="btn g" id="saveBtn" type="button" style="flex:2">✓ যাচাই হয়েছে — জমা দিন</button></div>
+    </form>
+  </div>
+
+  <!-- done -->
+  <div class="card done" id="vDone" hidden>
+    <div style="font-size:44px">✅</div>
+    <h2>ভর্তির আবেদন জমা হয়েছে</h2>
+    <div class="code" id="doneCode"></div>
+    <p class="mut" id="doneTxt">অ্যাডমিন পাতায় “অপেক্ষমাণ” তালিকায় দেখা যাবে। সেখান থেকে ফি বসিয়ে Approve করলে রোল তৈরি হবে।</p>
+    <button class="btn big o" id="nextBtn">📷 পরের ফরম স্ক্যান</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="template.js"></script>
+<script src="omr-engine.js"></script>
+<script src="admit.js"></script>
+</body>
+</html>
