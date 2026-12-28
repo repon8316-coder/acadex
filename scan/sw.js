@@ -1,5 +1,5 @@
 /* ACADEX scanner service worker — bump VERSION on every release */
-const VERSION = 'acx-scan-v4.2.1';
+const VERSION = 'acx-scan-v4.3.0';
 const ASSETS = ['index.html', 'app.js', 'omr-engine.js', 'templates.js', 'digit_model.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', '../logo.png'];
 
 self.addEventListener('install', e => {

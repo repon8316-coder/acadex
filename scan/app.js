@@ -1,6 +1,6 @@
 /* ACADEX OMR scanner PWA — app logic */
 'use strict';
-const VERSION = '4.2.1';
+const VERSION = '4.3.0';
 const DEFAULT_API = 'https://script.google.com/macros/s/AKfycby3CVh7cBAuVF8XE2oZ-3N203TVjcWGX1xq1wDBxYs8rYW_Ns3oSWc5ie_RB2_hoIFO-Q/exec';
 const SUBJECTS = [['101', 'বাংলা ১ম পত্র'], ['102', 'বাংলা ২য় পত্র'], ['107', 'ইংরেজি ১ম পত্র'], ['108', 'ইংরেজি ২য় পত্র'], ['275', 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)'],
   ['174', 'পদার্থবিজ্ঞান ১ম পত্র'], ['175', 'পদার্থবিজ্ঞান ২য় পত্র'], ['176', 'রসায়ন ১ম পত্র'], ['177', 'রসায়ন ২য় পত্র'],
@@ -161,6 +161,8 @@ let stream = null, loopT = null, busy = false, stable = 0, lastQ = null, cool = 
 // ---- steady results: a sheet is accepted only when two reads in a row agree exactly;
 //      if reads keep disagreeing, the majority of the last 5 reads decides ----
 let reads = [];
+let acceptedKey = '', peek = [], lastPeek = 0;     // which student was taken; checks made while locked
+const keyOfR = r => [r.part, r.roll.value, r.cls, r.group].join('|');
 const fieldsOf = r => ({ part: r.part, roll: r.roll.value, subject: r.subject ? r.subject.value : '', set: r.set || '', group: r.group, cls: r.cls,
   session: r.session, batch: r.batch, exam_type: r.exam_type || '', answers: (r.answers || []).join(','), cq: r.cq_total ? r.cq_total.value : '' });
 const sigF = f => JSON.stringify(f);
@@ -233,6 +235,20 @@ function loop() {
   if (sameSheet) $('hint').textContent = '✓ এই খাতা নেওয়া হয়েছে — সরিয়ে পরেরটা দিন';
   else $('hint').textContent = reads.length ? 'মিলিয়ে দেখছি…' : 'পড়ছি…';
   if (!sameSheet) { lastQ = q; capture(true, qs, f.s, q); return; }   // read at once; a sheet already taken is not read again until it is removed
+  // the next sheet can land in the same place without the markers ever being lost (top sheet of a pile taken
+  // away, quick swap): keep looking; two reads in a row of another student unlock the scanner for that sheet
+  if (Date.now() - lastPeek > 200) {
+    lastPeek = Date.now();
+    const F2 = frame(1600);
+    if (F2) {
+      const k2 = F2.s / f.s, pr = OMR.read(F2.img, { quads: qs.map(Q => Q.map(p => [p[0] * k2, p[1] * k2])) });
+      if (pr && pr.ok) {
+        const k = keyOfR(pr);
+        if (k !== acceptedKey) { peek.push(k); if (peek.length >= 2 && peek[peek.length - 1] === peek[peek.length - 2]) { sameSheet = false; reads = []; peek = []; } }
+        else peek = [];
+      }
+    }
+  }
   loopT = setTimeout(loop, 40);
 }
 $('snap').onclick = () => capture(false);
@@ -301,8 +317,8 @@ async function handle(img, auto, quads) {
     if (r.answers) r.answers = agreed.answers.split(',');
   }
   const sig = [r.part, r.roll.value, (r.answers || []).join(''), r.cq_total && r.cq_total.value].join('|');
-  if (auto && sig === lastSig) { sameSheet = true; return 'same'; }         // একই খাতা এখনো ক্যামেরায়
-  lastSig = sig; sameSheet = true;
+  if (auto && sig === lastSig) { sameSheet = true; acceptedKey = keyOfR(r); peek = []; return 'same'; }         // একই খাতা এখনো ক্যামেরায়
+  lastSig = sig; sameSheet = true; acceptedKey = keyOfR(r); peek = [];
   const tplId = r.template_id, T = TPL.find(t => t.template_id === tplId);
   const rec = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), examId: ex.id, part: r.part, sheetId: tplId, at: new Date().toISOString(),
     session: r.session, batch: r.batch, group: r.group, cls: r.cls, notes: [] };
